@@ -1,0 +1,17 @@
+# Core PDF extraction (PyMuPDF - C-based high performance PDF parser)
+pymupdf>=1.24.0
+
+# Embedding generation (Sentence Transformers for dense semantic vectors)
+sentence-transformers>=3.0.0
+
+# Vector similarity search (Facebook AI Similarity Search - CPU optimized)
+faiss-cpu>=1.8.0
+
+# Modern Google GenAI SDK for Gemini LLM reasoning
+google-genai>=0.1.0
+
+# Interactive Web Application
+streamlit>=1.35.0
+
+# Environment variables management
+python-dotenv>=1.0.0

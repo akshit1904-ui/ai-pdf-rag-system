@@ -1,0 +1,29 @@
+# Environment variables and secrets (CRITICAL: Never commit API keys!)
+.env
+.env.local
+*.env
+
+# Python Virtual Environments
+venv/
+env/
+.venv/
+ENV/
+
+# Python cache & bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Streamlit local settings & secrets
+.streamlit/secrets.toml
+
+# Vector index persistence & temporary PDF data
+*.faiss
+*.pkl
+data/uploaded/
+data/cache/
+
+# OS-specific temporary files
+.DS_Store
+Thumbs.db
