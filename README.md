@@ -1,150 +1,126 @@
-# AI-Powered PDF Question Answering System (RAG)
+# PDF Question Answering with RAG
 
-An enterprise-grade, lightweight Retrieval-Augmented Generation (RAG) system built from scratch in Python to extract, index, and query information from PDF documents with verifiable page citations.
+An interactive Python application that turns a text-based PDF into a searchable knowledge source. Ask a question, inspect the retrieved passages, and trace the generated answer back to its source pages. The retrieval and generation pipeline is implemented as separate modules rather than hidden behind a RAG framework.
 
-Designed for AI/ML Engineer technical interview demonstration, featuring zero framework black boxes (no LangChain/LlamaIndex) to showcase transparent mastery of low-level vector arithmetic, embeddings, and prompt grounding.
+**Stack:** Python · PyMuPDF · Sentence Transformers · FAISS · Gemini · Streamlit
 
----
+## Features
 
-## 🏛️ System Architecture
+- Extract text from an uploaded PDF while preserving page metadata.
+- Configure character-based chunk size, overlap and number of retrieved passages in the sidebar.
+- Generate 384-dimensional embeddings locally with `all-MiniLM-L6-v2`.
+- Rank relevant passages with FAISS and send the question and retrieved context to Gemini.
+- Inspect source text, page numbers, retrieval rank and distance alongside the answer.
+
+## Architecture
 
 ```mermaid
-flowchart TD
-    subgraph INGESTION["1. Offline / On-Upload Ingestion Pipeline"]
-        A["Uploaded PDF Document"] --> B["PyMuPDF (fitz)\nC-based Text Extraction & Page Tracking"]
-        B --> C["Sliding-Window Chunker\nConfigurable Size & Overlap with Page Provenance"]
-        C --> D["Sentence Transformers (all-MiniLM-L6-v2)\nDense Embedding Generation (384-D, L2 Normalized)"]
-        D --> E["FAISS Vector Index (IndexFlatL2)\nBrute-force k-NN with Parallel Metadata Mapping"]
-    end
-
-    subgraph RETRIEVAL["2. Online / Query-Time RAG Pipeline"]
-        F["User Question"] --> G["Query Embedding\n(Same Transformer Model)"]
-        G --> H["k-NN Similarity Search\n(FAISS Vector Index)"]
-        E -.-> H
-        H --> I["Top-K Retrieved Chunks\n(Context + Provenance)"]
-        I --> J["Grounding Prompt Construction\n(System Rules + Delimited Context + Query)"]
-        F -.-> J
-        J --> K["Google Gemini LLM (gemini-2.5-flash)\nLow Temperature Inference"]
-        K --> L["Grounded Answer with Page Citations\n(Streamlit UI Interactive View)"]
-    end
+flowchart LR
+    A[PDF] --> B[PyMuPDF extraction]
+    B --> C[Overlapping chunks and page metadata]
+    C --> D[SentenceTransformer embeddings]
+    D --> E[FAISS index]
+    Q[Question] --> F[Query embedding]
+    F --> E
+    E --> G[Top-k chunks]
+    G --> H[Grounded prompt]
+    Q --> H
+    H --> I[Gemini]
+    I --> J[Answer and source viewer]
 ```
 
----
+PyMuPDF preserves page provenance. Character-based chunking keeps neighboring context. FAISS `IndexFlatL2` ranks normalized embeddings by squared L2 distance. Gemini receives the selected passages and query rather than the full PDF. The prompt asks the model to decline unsupported questions and cite pages; the source viewer lets users inspect the retrieved evidence.
 
-## 🛠️ Tech Stack & Technical Justifications
+## Quick start
 
-| Component | Technology | Rationale & Interview Defense |
-| :--- | :--- | :--- |
-| **PDF Extraction** | `PyMuPDF` (`fitz`) | Written in C (MuPDF library). 10–20x faster than pure-Python parsers (`PyPDF2`/`pdfplumber`), robustly parses fonts, multi-column layouts, and extracts page metadata. |
-| **Embeddings** | `sentence-transformers` (`all-MiniLM-L6-v2`) | Produces 384-dimensional dense vectors. Runs locally on CPU (~80MB footprint), eliminating per-token embedding API costs while maintaining high semantic accuracy (MTEB benchmarked). |
-| **Vector Store** | `faiss-cpu` (Meta AI) | Industry-standard C++ linear algebra engine for dense retrieval. Uses `IndexFlatL2` for 100% exact recall without lossy quantization. |
-| **LLM Reasoning** | `google-genai` (Gemini API) | Ultra-fast inference, high context capacity, generous free tier, and native support for system instructions. |
-| **Web Interface** | `Streamlit` | Rapid reactive UI with state management (`st.session_state`) and resource caching (`@st.cache_resource`). |
-| **Secrets & Config**| `python-dotenv` | Adheres to 12-Factor App methodology, isolating secrets from version control. |
+Python 3.10–3.12 recommended. An internet connection is needed for the first embedding-model download and for Gemini generation.
 
----
+```bash
+git clone https://github.com/akshit1904-ui/ai-pdf-rag-system.git
+cd ai-pdf-rag-system
+python -m venv .venv
+```
 
-## 📁 Project Directory Structure
+Activate the environment:
+
+**Windows PowerShell**
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+**macOS/Linux**
+
+```bash
+source .venv/bin/activate
+```
+
+Install the dependencies and launch:
+
+```bash
+python -m pip install -r requirements.txt
+python -m streamlit run app.py
+```
+
+Open <http://localhost:8501>. Provide a Gemini API key in the sidebar or create a local `.env` using `.env.example` as a template. Obtain a key at [Google AI Studio](https://aistudio.google.com/app/apikey). Keep it private; never commit it. Select a Gemini model available to your account in the sidebar.
+
+## Try a sample document
+
+From the repository root, run `python tests/test_stage2.py` to generate `data/test_sample.pdf`. Upload it and try these questions:
+
+| Question | What to inspect |
+| --- | --- |
+| What is retrieval-augmented generation? | Whether the retrieved context includes the explanation on page 2. |
+| What data is used in supervised learning? | Whether page 1 provides supporting evidence. |
+| How do I bake chocolate chip cookies? | Whether the answer acknowledges the document lacks this information. |
+
+These are suggested demonstrations, not reported benchmark results.
+
+## Project structure
 
 ```text
-ai-pdf-rag-system/
-├── .env.example             # Blueprint of required environment variables
-├── .gitignore               # Strict exclusion of .env, virtualenvs, *.faiss, and caches
-├── requirements.txt         # Pinned dependency specifications
-├── README.md                # System documentation & interview guide
-├── app.py                   # Streamlit web application & UI coordinator
-│
-├── src/
-│   ├── __init__.py          # Marks src as an importable package
-│   ├── extractor.py         # PyMuPDF text & page metadata extraction
-│   ├── chunker.py           # Sliding-window text chunker with overlap
-│   ├── embedder.py          # SentenceTransformers wrapper & L2 normalizer
-│   ├── vector_store.py      # FAISS IndexFlatL2 manager & metadata store
-│   └── generator.py         # Gemini prompt grounding & anti-hallucination QA
-│
-├── tests/
-│   ├── __init__.py
-│   ├── test_stage1.py       # Environment & package verification
-│   ├── test_stage2.py       # PDF extraction & sliding-window chunking
-│   ├── test_stage3.py       # Embedding dimensionality & cosine geometry
-│   ├── test_stage4.py       # FAISS indexing, k-NN retrieval & persistence
-│   ├── test_stage5.py       # Prompt synthesis & Gemini API integration
-│   ├── test_stage6.py       # Full system integration simulation
-│   └── test_stage7_end_to_end.py # Comprehensive regression & edge-case suite
-│
-└── data/                    # Storage for sample PDFs & serialized vector indices
+app.py               Streamlit interface
+src/extractor.py     PDF text and page metadata
+src/chunker.py       Sliding-window chunking
+src/embedder.py      SentenceTransformer embeddings
+src/vector_store.py  FAISS indexing and retrieval
+src/generator.py     Gemini prompt and answer generation
+tests/               Stage-by-stage verification scripts
+data/                Sample PDF and generated test artifacts
+.env.example         Local API configuration template
+requirements.txt     Python dependencies
 ```
 
----
+## Verification scripts
 
-## 🚀 Quick Start & Installation
-
-### 1. Clone & Set Up Environment
-```bash
-# Clone the repository
-git clone https://github.com/your-username/ai-pdf-rag-system.git
-cd ai-pdf-rag-system
-
-# Create and activate a Python virtual environment (Python 3.10 - 3.12 recommended)
-python -m venv venv
-# On Windows:
-.\venv\Scripts\activate
-# On Linux/macOS:
-source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-```
-
-### 2. Configure Environment Variables
-Copy the template and provide your Gemini API key:
-```bash
-cp .env.example .env
-```
-Inside `.env`:
-```env
-GEMINI_API_KEY=your_actual_gemini_api_key_here
-GEMINI_MODEL=gemini-2.5-flash
-```
-*(Get a free API key at [Google AI Studio](https://aistudio.google.com/app/apikey))*
-
-### 3. Launch the Application
-```bash
-streamlit run app.py
-```
-Open your browser at `http://localhost:8501`.
-
----
-
-## 🧪 Automated Test Suite
-
-Each development stage includes an independent verification script:
+Run the following from the repository root, in order. Stage 2 creates the fixture used by later checks. For offline generation checks, run in a clean environment without a real `GEMINI_API_KEY` or a configured `.env`; Stage 5 uses a mocked Gemini response when no live key is detected. The embedding model may still need its first download.
 
 ```bash
-# Stage 1: Verify environment and package imports
 python tests/test_stage1.py
-
-# Stage 2: Verify PDF parsing and sliding-window chunk overlap
 python tests/test_stage2.py
-
-# Stage 3: Verify Sentence Transformer 384-D vector geometry
 python tests/test_stage3.py
-
-# Stage 4: Verify FAISS vector indexing & nearest neighbor search
 python tests/test_stage4.py
-
-# Stage 5: Verify prompt grounding & Gemini API integration
 python tests/test_stage5.py
-
-# Stage 6: Verify full pipeline simulation
 python tests/test_stage6.py
-
-# Stage 7: Run complete regression & edge cases (Unicode, blank PDFs, etc.)
 python tests/test_stage7_end_to_end.py
 ```
 
+The scripts check dependency imports, extraction and overlap, vector dimensions, retrieval and index persistence, prompt formatting and simulated or live generation, app compilation, and edge cases. Stage 7 checks the pipeline through grounded prompt construction; it does not establish live end-to-end answer accuracy. No measured benchmark is claimed here.
+
+## Current limitations
+
+- Image-only or scanned PDFs need OCR, which is not implemented.
+- The current UI indexes one document per session; changing chunking parameters may require reloading the document or session.
+- FAISS ranks embeddings, not truth. The prompt and citations help inspect grounding, but cannot guarantee correct answers or citations.
+- Gemini receives retrieved PDF passages and the question. Avoid uploading sensitive documents unless you are authorized to send their content to the service. Model availability and quotas depend on the provider.
+- Chat history is displayed locally; retrieval and generation currently use the latest question rather than prior conversation turns.
+
+## Next steps
+
+- Build a labeled QA evaluation set and measure retrieval Recall@k, answer grounding and citation correctness.
+- Add OCR for scanned PDFs and improve chunking across page boundaries.
+- Add continuous integration and publish a short, reproducible demonstration.
+
 ---
 
-## 🔒 Security Best Practices
-- **No Hardcoded Secrets:** API keys are injected via environment variables (`python-dotenv`) or password fields in the UI.
-- **`.gitignore` Protection:** Completely prevents accidental commits of `.env`, `venv/`, `__pycache__/`, and temporary FAISS index binaries.
+Portfolio project by [Akshit Upadhyay](https://github.com/akshit1904-ui).
