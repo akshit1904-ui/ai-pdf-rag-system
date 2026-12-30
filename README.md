@@ -14,19 +14,15 @@ An interactive Python application that turns a text-based PDF into a searchable 
 
 ## Architecture
 
-```mermaid
-flowchart LR
-    A[PDF] --> B[PyMuPDF extraction]
-    B --> C[Overlapping chunks and page metadata]
-    C --> D[SentenceTransformer embeddings]
-    D --> E[FAISS index]
-    Q[Question] --> F[Query embedding]
-    F --> E
-    E --> G[Top-k chunks]
-    G --> H[Grounded prompt]
-    Q --> H
-    H --> I[Gemini]
-    I --> J[Answer and source viewer]
+```text
+INGESTION
+PDF → page text (PyMuPDF) → overlapping chunks + page metadata
+    → SentenceTransformer embeddings → FAISS index
+
+QUERY
+Question → query embedding → FAISS top-k retrieval
+    → retrieved passages + question → Gemini grounding prompt
+    → answer with page citations + source viewer
 ```
 
 PyMuPDF preserves page provenance. Character-based chunking keeps neighboring context. FAISS `IndexFlatL2` ranks normalized embeddings by squared L2 distance. Gemini receives the selected passages and query rather than the full PDF. The prompt asks the model to decline unsupported questions and cite pages; the source viewer lets users inspect the retrieved evidence.
